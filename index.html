@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>城下崩し 試作 01</title>
+<meta name="claude:search" content="ファンタジーの城下町を舞台にした、陰謀と工作のターン制シミュレーションゲームの試作。どの組にも属さない主人公として、偽の密書・偽装した襲撃・囁き・弱みを握った手駒を使い、三つの組に粛清や内紛や報復の連鎖を起こして、壊滅させるか乗っ取る。暗い色の作戦卓のような画面に、街の地図と、組ごとの幹部の忠誠や疑いのゲージが並ぶ。黒幕もの、ステルス、Hitman 風の仕込みと連鎖。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 夜の作戦卓。左に街の地図、右に組ごとの内情と手。スマホ縦持ちは地図の下に積む。1つの世界観に決めた暗色のみ。 */
+:root{--ink:#0f1218;--panel:#171b24;--panel2:#1e2330;--line:#303848;--text:#e4dfd2;--dim:#a29d90;--you:#5db6c6;--kin:#d8a548;--okami:#d6604a;--shoku:#cfc8ea;--warn:#e69a55;--good:#8fc79a;--dead:#566070;
+--disp:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;--body:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ink);color:var(--text);font-family:var(--body);font-size:15px;line-height:1.6}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--you);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{max-width:1120px;margin:0 auto;padding:0 16px 24px}
+#bar{position:sticky;top:0;z-index:5;background:var(--ink);border-bottom:1px solid var(--line);padding:8px 0;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+#bar h1{font-family:var(--disp);font-size:17px;margin:0 6px 0 0;letter-spacing:.08em;font-weight:700}
+#bar h1 small{font-family:var(--body);font-size:12px;color:var(--dim);font-weight:400;letter-spacing:0;margin-left:6px}
+.st{display:flex;align-items:baseline;gap:5px;font-size:13px;white-space:nowrap}
+.st i{font-style:normal;color:var(--dim);font-size:12px}
+.st b{font-variant-numeric:tabular-nums;font-size:16px;font-weight:700}
+.pips span{display:inline-block;width:11px;height:11px;border:1.5px solid var(--you);transform:rotate(45deg);margin:0 3px}
+.pips span.on{background:var(--you)}
+.meter{width:74px;height:8px;background:var(--panel2);border:1px solid var(--line);align-self:center}
+.meter u{display:block;height:100%;background:var(--warn)}
+#helpbtn{margin-left:auto;background:none;border:1px solid var(--line);padding:3px 12px;font-size:13px;border-radius:2px}
+#goal{width:100%;font-size:13px;color:var(--dim);margin:0}
+#goal b{color:var(--text);font-weight:500}
+@media (max-width:899px){#bar h1,#goal{display:none}#bar{gap:2px 12px;padding:6px 0}.st b{font-size:15px}}
+#main{display:grid;grid-template-columns:1fr;gap:14px;margin-top:12px}
+@media (min-width:900px){#main{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}#mapwrap{position:sticky;top:92px}}
+#map{width:100%;height:auto;display:block;background:radial-gradient(ellipse at 50% 45%,#1b2130 0%,#11141b 75%);border:1px solid var(--line)}
+#map text{font-family:var(--body);pointer-events:none;paint-order:stroke;stroke:#0f1218;stroke-width:5px;stroke-linejoin:round}
+#map .dn{font-family:var(--disp);font-size:25px;font-weight:700;fill:var(--text)}
+#map .ds{font-size:20px;fill:var(--dim)}
+#map .dt{font-size:20px;font-weight:700}
+#map polygon.d{stroke-width:2.5;fill-opacity:.2;cursor:pointer;transition:fill-opacity .15s}
+#map polygon.d:hover{fill-opacity:.32}
+#map polygon.d.sel{stroke-width:5;fill-opacity:.38}
+#map .arrow{stroke-width:5;stroke-dasharray:12 8;fill:none;animation:march 1s linear infinite}
+@keyframes march{to{stroke-dashoffset:-20}}
+#legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--dim);margin:6px 0 0;padding:0;list-style:none}
+#legend li::before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;background:var(--c)}
+#panel{background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}
+#tabs button{background:none;border:0;border-right:1px solid var(--line);padding:9px 0;font-size:14px;color:var(--dim)}
+#tabs button:last-child{border-right:0}
+#tabs button[aria-selected=true]{color:var(--text);background:var(--panel2);box-shadow:inset 0 -2px 0 var(--you)}
+#tab{padding:12px 14px;display:flex;flex-direction:column;gap:14px}
+h2{font-family:var(--disp);font-size:15px;margin:0 0 6px;letter-spacing:.06em;display:flex;align-items:baseline;gap:8px}
+h2 small{font-family:var(--body);font-size:12px;color:var(--dim);font-weight:400;letter-spacing:0}
+.omen{margin:0;padding:0;list-style:none;font-size:14px}
+.omen li{padding:3px 0 3px 10px;border-left:3px solid var(--c,var(--line))}
+.cmds{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.cmd{width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--you);padding:7px 10px;border-radius:2px;display:flex;flex-direction:column;gap:1px}
+.cmd b{font-size:14px;font-weight:700}
+.cmd span{font-size:12px;color:var(--dim);line-height:1.45}
+.cmd:hover:not(:disabled){background:#262d3d}
+.cmd:disabled{border-left-color:var(--line);cursor:not-allowed}
+.cmd:disabled b{color:var(--dim)}
+.why{margin:3px 0 0;font-size:12px;color:var(--warn);line-height:1.45}
+.kv{font-size:13px;color:var(--dim);margin:0 0 8px}
+.kv b{color:var(--text);font-weight:500}
+.card{border:1px solid var(--line);border-left:3px solid var(--c);padding:10px 12px;background:var(--panel2)}
+.card h3{font-family:var(--disp);font-size:17px;margin:0;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.card h3 small{font-family:var(--body);font-size:12px;color:var(--dim);font-weight:400}
+.card p{margin:4px 0;font-size:13px}
+.bond span{display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px solid var(--c);margin-right:4px}
+.bond span.on{background:var(--c)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{background:none;border:1px solid var(--line);padding:3px 10px;font-size:13px;border-radius:2px}
+.chip[aria-pressed=true]{border-color:var(--you);color:var(--you)}
+.chip:disabled{color:var(--dim);cursor:not-allowed}
+.rel-敵対{color:var(--okami)}.rel-友好{color:var(--good)}.rel-中立{color:var(--dim)}
+#logl{margin:0;padding:0;list-style:none;font-size:13px;max-height:420px;overflow:auto}
+#logl li{padding:3px 0;border-bottom:1px solid #222836}
+#logl li i{font-style:normal;color:var(--dim);margin-right:8px;font-variant-numeric:tabular-nums}
+#endbar{padding:10px 14px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--panel)}
+#end{width:100%;padding:10px;background:var(--you);color:#0c1216;border:0;font-weight:700;font-size:15px;border-radius:2px}
+#end:disabled{background:var(--line);color:var(--dim)}
+.ov{position:fixed;inset:0;z-index:20;background:rgba(8,10,14,.82);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.ov[hidden]{display:none}
+#advbox{width:min(720px,100%);background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--c,var(--line));padding:14px 18px 12px;min-height:150px;text-align:left;margin-bottom:4vh}
+#advwho{font-size:13px;font-weight:700;color:var(--c,var(--dim));min-height:1.5em;margin:0}
+#advtext{font-family:var(--disp);font-size:17px;line-height:1.85;margin:2px 0 6px;min-height:5.5em}
+#advnext{font-size:12px;color:var(--dim);text-align:right;margin:0}
+#advchoices{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+#advchoices .cmd b{font-family:var(--disp);font-size:16px;font-weight:500}
+#modal{align-items:center}
+#mbox{width:min(560px,100%);max-height:86vh;overflow:auto;background:var(--panel);border:1px solid var(--line);padding:16px 18px}
+#mbox h2{font-size:19px;margin-bottom:10px}
+#mbox ul{margin:0 0 12px;padding:0;list-style:none;font-size:14px}
+#mbox li{padding:5px 0 5px 10px;border-left:3px solid var(--line);margin-bottom:4px}
+#mbox li.bad{border-color:var(--okami)}#mbox li.good{border-color:var(--good)}#mbox li.you{border-color:var(--you)}
+#mbox p{font-size:14px;margin:0 0 10px}
+#mbox .big{font-family:var(--disp);font-size:16px;line-height:1.9}
+#mbox dl{font-size:13px;margin:0 0 12px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
+#mbox dt{color:var(--dim)}#mbox dd{margin:0}
+#mok{padding:9px 22px;background:var(--you);color:#0c1216;border:0;font-weight:700;border-radius:2px}
+#ver{font-size:12px;color:var(--dim);text-align:right;margin:10px 0 0}
+
+#tabs button[aria-selected=true]{box-shadow:inset 0 -2px 0 var(--tc,var(--you))}
+#omen{padding:12px 14px 0}
+#peek{padding:0 14px}#peek h2{margin-top:12px}
+.q{margin:5px 0 2px;padding:6px 10px;background:var(--ink);border:1px solid var(--line);font-family:var(--disp);font-size:14px;line-height:1.75}
+.q p{margin:0}.q b{font-family:var(--body);font-size:12px;margin-right:8px}
+.gr{display:grid;grid-template-columns:7.5em 1fr 2.2em;gap:2px 8px;align-items:center;font-size:13px;margin:3px 0}
+.gr .gl{color:var(--dim)}
+.gr b{font-variant-numeric:tabular-nums;text-align:right}
+.gr small{grid-column:2/4;color:var(--dim);font-size:12px;line-height:1.3}
+.g{position:relative;height:9px;background:var(--ink);border:1px solid var(--line)}
+.g u{display:block;height:100%;opacity:.85}
+.g i{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--text)}
+#endbar{display:grid;grid-template-columns:auto 1fr;gap:8px}
+#hide{padding:10px 14px;background:none;border:1px solid var(--line);border-radius:2px;font-size:14px}
+#hide:disabled{color:var(--dim);cursor:not-allowed}
+.mok{padding:9px 22px;background:var(--you);color:#0c1216;border:0;font-weight:700;border-radius:2px}
+#mbox .chip{padding:9px 14px}
+.cmds{grid-template-columns:repeat(auto-fill,minmax(158px,1fr))}
+
+</style>
+</head>
+<body>
+<div id="app">
+<header id="bar">
+<h1>城下崩し<small>試作 01</small></h1>
+<div class="st"><i>旬</i><b id="s-turn">1</b><i>/ 16</i></div>
+<div class="st"><i>行動</i><span class="pips" id="s-act"></span></div>
+<div class="st"><i>影</i><span class="meter"><u id="s-shadow"></u></span><b id="s-shadown">0</b><i>/ 100</i></div>
+<div class="st"><i>片づいた組</i><b id="s-done">0</b><i>/ 3</i></div>
+<button id="helpbtn" type="button">遊び方</button>
+</header>
+<main id="main">
+<section id="mapwrap" aria-label="街の地図">
+<svg id="map" viewBox="30 40 560 450" role="group" aria-label="城下町グラウヴェルク"></svg>
+<ul id="legend">
+<li style="--c:var(--kin)">金秤商会</li><li style="--c:var(--okami)">赤狼傭兵団</li><li style="--c:var(--shoku)">白燭聖堂</li><li style="--c:var(--you)">あなたのもの</li><li style="--c:var(--dead)">無主</li>
+</ul>
+</section>
+<section id="panel">
+<div id="peek"></div>
+<div id="omen"></div>
+<nav id="tabs" role="tablist">
+<button type="button" role="tab" data-tab="kin">金秤</button><button type="button" role="tab" data-tab="okami">赤狼</button><button type="button" role="tab" data-tab="shoku">白燭</button><button type="button" role="tab" data-tab="log">記録</button>
+</nav>
+<div id="tab"></div>
+<footer id="endbar"><button id="hide" type="button">身を潜める（影−18）</button><button id="end" type="button">旬を終える</button></footer>
+</section>
+</main>
+<p id="ver">城下崩し 試作 01　v0.3.0</p>
+</div>
+<div id="adv" class="ov" hidden><div id="advbox" role="dialog" aria-live="polite"><p id="advwho"></p><p id="advtext"></p><div id="advchoices"></div><p id="advnext">タップで進む</p></div></div>
+<div id="modal" class="ov" hidden><div id="mbox" role="dialog"></div></div>
+<script id="rules">
+/* ルール。画面を持たない。乱数を使わない（同じ手を打てば同じ結果になる） */
+const RULES=(()=>{
+const DIST={
+ ura:{name:'裏町',pts:[[50,230],[200,270],[300,345],[250,470],[80,380]]},
+ ichi:{name:'市場通り',pts:[[235,185],[330,215],[440,190],[425,310],[300,345],[200,270]]},
+ minato:{name:'川港',pts:[[300,345],[425,310],[560,330],[470,450],[250,470]]},
+ kaji:{name:'鍛冶街',pts:[[90,110],[250,60],[235,185],[200,270],[50,230]]},
+ mon:{name:'城門前',pts:[[250,60],[430,70],[440,190],[330,215],[235,185]]},
+ shin:{name:'神殿区',pts:[[430,70],[540,160],[560,330],[425,310],[440,190]]}
+};
+const ORG={
+ kin:{name:'金秤商会',short:'金秤',str:40,head:'mire',off:['donato','petra'],dist:['minato','ichi']},
+ okami:{name:'赤狼傭兵団',short:'赤狼',str:60,head:'velka',off:['garo','ida'],dist:['mon','kaji']},
+ shoku:{name:'白燭聖堂',short:'白燭',str:35,head:'sera',off:['lucian','marta'],dist:['shin']}
+};
+const OIDS=['kin','okami','shoku'];
+const PERSON={
+ mire:{name:'ミレーユ',role:'会頭',org:'kin',hero:true},
+ velka:{name:'ヴェルカ',role:'団長',org:'okami',hero:true},
+ sera:{name:'セラフィナ',role:'司祭長',org:'shoku',hero:true},
+ donato:{name:'ドナート',role:'副会頭',org:'kin',loyal:45,share:.35,doubt:25,note:'野心家。会頭の座を狙っている'},
+ petra:{name:'ペトラ',role:'番頭',org:'kin',loyal:80,share:.2,doubt:5,note:'会頭に忠実',weak:'赤狼の賭場に借金がある'},
+ garo:{name:'ガロ',role:'副団長',org:'okami',loyal:50,share:.35,doubt:20,note:'古参。契約金の分け前に不満がある'},
+ ida:{name:'イーダ',role:'斥候頭',org:'okami',loyal:75,share:.2,doubt:5,note:'団長に忠実',weak:'脱走兵の弟を聖堂に匿わせている'},
+ lucian:{name:'ルシアン',role:'審問官',org:'shoku',loyal:40,share:.4,doubt:30,note:'強硬派。司祭長の寛容を憎んでいる'},
+ marta:{name:'マルタ',role:'施療院長',org:'shoku',loyal:85,share:.15,doubt:5,note:'司祭長に忠実',weak:'薬を金秤から横流しで仕入れている'}
+};
+const N='';
+const SCENES={
+ intro:[[N,'城下町グラウヴェルク。壁の内側は三つの組が分け合っている。金秤商会、赤狼傭兵団、白燭聖堂。'],[N,'俺はどの組にも属さない。裏町の空き家に寝床があるだけだ。剣でも魔術でも、この街の誰にも負けない。'],[N,'だが正面から潰しても、街は手に入らない。残るのは瓦礫と、俺の首にかかる賞金だけだ。'],[N,'だから姿は見せない。疑いの種を撒き、背中を一度だけ押す。あとは高い所から眺めていればいい。']],
+ mire_shelter:[[N,'川港の倉の裏。帳簿を一冊だけ抱えた女が、追っ手の足音を数えていた。'],['ミレーユ','「あなた、誰？　いいえ、聞かないわ。商会が傾き始めた日から、ずっと誰かの指が帳簿の外にある気がしていたの」'],['ミレーユ','「私を買うなら今が底値よ。後悔はさせない」']],
+ mire_submit:[[N,'夜の商館。護衛は眠らせてある。'],['ミレーユ','「倉は荒らされ、人は減った。残っているのは私と、この天秤だけ」'],['ミレーユ','「あなたの庇護の値段を聞かせて。そう、全部ね。いいわ。負けた商人は、勝った側の帳簿に載るものよ」']],
+ velka_shelter:[[N,'城門の外、濠端。折れた剣を杖にして、女が一人で立っていた。'],['ヴェルカ','「団はもう、あたしの団じゃない。誰かが仕組んだ。あんただろ。匂いで分かる」'],['ヴェルカ','「怒ってない。見事すぎて腹も立たない。使えよ、あたしを。次は仕組む側に立ってみたい」']],
+ velka_submit:[[N,'宿営の天幕。彼女が剣に手を伸ばすより早く、俺は卓の向かいに座っていた。'],['ヴェルカ','「見えなかった。団が半分になるまで、あんたの影も」'],['ヴェルカ','「降参だ。赤狼はあんたに付く。一つだけ教えろ。どこから始まってた？」']],
+ sera_shelter:[[N,'壁の外の無縁墓地。白い法衣の裾が泥で汚れている。'],['セラフィナ','「聖堂は、互いを疑う声で崩れました。最初の一言を囁いたのは、あなたですね」'],['セラフィナ','「責めはしません。あれで崩れるなら、最初から罅が入っていたのです。行く所がありません。連れて行ってください」']],
+ sera_submit:[[N,'夜の礼拝堂。蝋燭は一本しか灯っていない。'],['セラフィナ','「施療院の列を守れるなら、聖堂の主が誰でも構いません」'],['セラフィナ','「鍵をお預けします。私ごと。あなたが何者かは、これからゆっくり教えてください」']]
+};
+Object.assign(SCENES,{
+ mire_s1:[[N,'夜の帳場。灯りは一つ。'],['ミレーユ','「先月より二割と少し。たった数旬で」'],[N,'彼女は算盤を三度弾き直した。三度とも同じ数が出た。原因の欄だけが、空白のままだ。']],
+ mire_s2:[[N,'商館の窓に板が打たれた。'],['ミレーユ','「誰かがいる。帳簿の外に。こちらが損をするたびに、得をした者の名前だけが見えないのよ」'],[N,'彼女は暗い窓に向かって言った。「出てきなさい。値段の話をしましょう」'],[N,'返事はしない。まだ底値ではない。']],
+ velka_s1:[[N,'宿営の朝の点呼。返事の数が足りない。'],['ヴェルカ','「逃げた奴は追うな。追う人手も無い」'],[N,'彼女は初めて、剣を磨く手を途中で止めた。']],
+ velka_s2:[[N,'天幕の中には、彼女と剣しか残っていない。'],['ヴェルカ','「分かってきた。これは戦じゃない。誰かの盤の上だ」'],[N,'彼女は闇に向かって剣を構えた。向きは、惜しいところで違っていた。']],
+ sera_s1:[[N,'礼拝の席が、まばらになった。'],['セラフィナ','「皆さん、怖れることはありません」'],[N,'言いながら、彼女は扉の閂を自分の手で確かめた。一度も掛けたことのない閂を。']],
+ sera_s2:[[N,'蝋燭を買う金が尽き、礼拝堂の半分が闇になった。'],['セラフィナ','「そこにいるのでしょう。最初から、ずっと」'],[N,'彼女は祭壇ではなく、闇のほうへ向き直って膝をついた。祈りの宛先が変わったことに、本人はまだ気づいていない。']],
+ mire_abandon:[[N,'俺は何も言わずに背を向けた。'],['ミレーユ','「そう。買い手もつかないのね、私」'],[N,'翌朝、彼女は街を出る荷馬車の隅にいた。帳簿は置いていった。']],
+ velka_abandon:[[N,'俺は濠端を通り過ぎた。'],['ヴェルカ','「待て。せめて名乗れ。あたしを負かした奴の名を」'],[N,'名乗らなかった。彼女は折れた剣を濠に捨て、門の外へ歩いていった。']],
+ sera_abandon:[[N,'俺は墓地の前を通り過ぎた。'],['セラフィナ','「赦します。それしか、私には残っていませんから」'],[N,'彼女は巡礼の列に紛れて街を出た。振り返らなかった。']]
+});
+/* 幹部の台詞。あなたの手に踊らされる様子を、手を打った直後と旬の終わりに出す */
+const LINES={
+ donato:{whisper:[['ドナート','「会頭が俺を切る？　そうか。なら先に動いた者が正しい。帳場の合鍵は、もう俺の懐にある」'],['ドナート','「眠れん。会頭の目が、俺の首の寸法を測っている」']],
+  purge:[['ドナート','「会頭、これは罠です、誰かが」'],[N,'言い終える前に、扉が閉まった。']],
+  win:[['ドナート','「見たか。商会は最初から俺のものだった」'],[N,'彼は、自分が誰の筋書きでその椅子に座ったのかを知らない。']],
+  lose:[['ドナート','「あと一歩だったんだ。あと一歩で」'],[N,'彼を一歩目に立たせたのが誰か、最後まで気づかなかった。']]},
+ petra:{whisper:[['ペトラ','「会頭が私を？　そんなはずは。でも、昨日は目を合わせてくださらなかった」'],['ペトラ','「十年お仕えして、最後がこれなんですか」']],
+  grip:[['ペトラ','「借金のことは、会頭にだけは。何でもします。何を、すればいいんですか」']],
+  testify:[['ペトラ','「{B}です。私、見ました」'],[N,'声は震えていたが、会頭は疑わなかった。十年、一度も嘘をつかなかった女だから。']],
+  rise:[['ペトラ','「会頭、お許しください。こうするしかないんです」']],
+  purge:[['ペトラ','「信じてください、私は一度も」']],
+  win:[[N,'会頭の椅子に座ったペトラは、一度も顔を上げなかった。']],
+  lose:[['ペトラ','「これで、借金の話は終わりですよね」']]},
+ garo:{whisper:[['ガロ','「団長が俺を切るだと。二十年この団を食わせてきたのは誰だ。上等だ」'],['ガロ','「若い連中に声をかけておけ。旗の色が変わるかもしれん、とな」']],
+  purge:[['ガロ','「ヴェルカ！　てめえ、誰に吹き込まれた！」'],[N,'それが正しい問いだと、その場の誰も気づかなかった。']],
+  win:[['ガロ','「今日から俺が赤狼だ。文句のある奴は前に出ろ」'],[N,'前に出る者はいなかった。団員の四割は、もういない。']],
+  lose:[['ガロ','「小娘が。俺は、誰に踊らされた」']]},
+ ida:{whisper:[['イーダ','「団長はそんな人じゃない。そんな人じゃ、ないはずだ」'],['イーダ','「斥候は、見たものだけを信じる。じゃあ、今あたしが見ているのは何だ」']],
+  grip:[['イーダ','「弟には手を出すな。分かった。何を見て、何を見なかったことにすればいい」']],
+  testify:[['イーダ','「斥候として報告する。あれは{B}の手口だ」'],[N,'彼女の報告が外れたことは、これまで一度もない。']],
+  rise:[['イーダ','「団長。あんたに恨みはない。ただ、弟がいるんだ」']],
+  purge:[['イーダ','「団長、あたしはずっと」']],
+  win:[[N,'イーダは団旗を受け取り、濠のほうを一度だけ見た。']],
+  lose:[['イーダ','「これでいい。弟のことは、もう誰も知らない」']]},
+ lucian:{whisper:[['ルシアン','「司祭長が私を除く。やはりあの女は、信仰より寛容を選んだ。ならば正すのは私の務めだ」'],['ルシアン','「神は私に、時を待てとは仰っていない」']],
+  purge:[['ルシアン','「神は見ておられる！　貴女を操る者の顔も！」'],[N,'見てはいなかった。']],
+  win:[['ルシアン','「聖堂は清められた」'],[N,'最初の説教で、彼は施療院の列の半分を追い返した。']],
+  lose:[['ルシアン','「私は正しかった。正しかったのだ」']]},
+ marta:{whisper:[['マルタ','「司祭長様が、私を。薬のこと、もうご存じなのでしょうか」'],['マルタ','「夜の巡回で、司祭長様のお部屋の前を通れなくなりました」']],
+  grip:[['マルタ','「患者のためだったんです。いいえ、言い訳ですね。お望みは何ですか」']],
+  testify:[['マルタ','「{B}の者でした。運ばれてきた怪我人が、そう言い残しました」'],[N,'死者は訂正しない。']],
+  rise:[['マルタ','「司祭長様。列を守るには、こうするしかないと言われました」']],
+  purge:[['マルタ','「患者たちを、どうか」']],
+  win:[[N,'マルタは鍵束を受け取った手を、長いこと洗っていた。']],
+  lose:[['マルタ','「薬棚の鍵は、机の二段目です」']]}
+};
+const HEADL={
+ mire:{letter:[['ミレーユ','「{x}の筆跡。信用は、一度帳簿から消すと二度と書き戻せないのよ」']],flag:[['ミレーユ','「{B}の印ね。損は損で返してもらうわ。利子をつけて」']],
+  purge:[['ミレーユ','「損切りよ。そう、ただの損切り」'],[N,'帳簿に落ちた染みは、インクではなかった。']],out:[['ミレーユ','「傭兵を雇いなさい。金ならあるわ。まだ、あるわ」']],in:[['ミレーユ','「倉が三つとも？　計算が合わない。誰が得をしているの」']]},
+ velka:{letter:[['ヴェルカ','「{x}が{B}と？　笑わせるな。笑えないな」']],flag:[['ヴェルカ','「{B}の仕業か。舐められたもんだ。借りは倍で返す」']],
+  purge:[['ヴェルカ','「裏切り者は斬る。それが団の掟だ」'],[N,'斬った後で、彼女は初めて証拠を見直した。']],out:[['ヴェルカ','「全員起こせ。今夜のうちに片をつける」']],in:[['ヴェルカ','「やってくれる。いいぜ、どっちかが消えるまでだ」']]},
+ sera:{letter:[['セラフィナ','「{x}がこのようなものを書くはずがありません。はずが、ないのですが」']],flag:[['セラフィナ','「{B}の方々が、なぜ。いいえ、怒りは判断を曇らせます。曇らせますが」']],
+  purge:[['セラフィナ','「神よ、私は正しい裁きをしましたか」'],[N,'答える者はいなかった。見ている者はいた。']],out:[['セラフィナ','「これは聖戦ではありません。ただ、守るためです」'],[N,'彼女は自分の声を信じていなかった。']],in:[['セラフィナ','「怪我人を中へ。どの組の者でも、です」']]}
+};
+Object.assign(SCENES,{
+ mire_s3:[[N,'帳場には彼女ひとり。雇い人の机は、どれも空だ。'],['ミレーユ','「分かったわ。あなたの勝ち。だから教えて。私は、どこで間違えたの」'],[N,'どこでも間違えていない。相手が俺だっただけだ。それを教えてやる義理は無い。']],
+ velka_s3:[[N,'彼女は三日眠っていない。闇に向かって、何度も剣を振っている。'],['ヴェルカ','「出てこい。斬らせろ。一太刀でいい。頼む」'],[N,'頼む、と言った。あの女が。俺は屋根の上で、その声を最後まで聞いた。']],
+ sera_s3:[[N,'施療院の列は、もう無い。薬が尽きた。'],['セラフィナ','「私の身で足りるなら、差し上げます。ですから、もう、他の者は」'],[N,'取引を持ちかけている。神にではなく、俺に。いい傾向だ。']]
+});
+const X={donato:{w3:['ドナート','「やるしかない。やられる前に。そうだろう？　誰か、そうだと言ってくれ」'],kill:[[N,'ドナートは最後まで金庫の鍵を握っていた。中身を確かめる時間は与えなかった。']],fear:['ドナート','「番頭まで切るか。あの女、正気じゃない。好都合だ」']},
+ petra:{w3:['ペトラ','「会頭の足音が聞こえるだけで、手が震えるんです」'],kill:[['ペトラ','「会頭に、帳簿は合っていますと」'],[N,'伝えない。']],fear:['ペトラ','「次は、私なのでしょうか」']},
+ garo:{w3:['ガロ','「あの小娘の寝首を、俺は何度見逃してやったと思ってる」'],kill:[[N,'ガロは剣を抜いた。抜き終える前に終わった。二十年の古参の最期は、三呼吸ぶんだった。']],fear:['ガロ','「イーダを斬った？　あの忠犬を？　団長は終わりだ」']},
+ ida:{w3:['イーダ','「もう、団長の背中を守れる気がしない」'],kill:[['イーダ','「弟、は」'],[N,'答えなかった。知らないままのほうが、楽な顔をしていた。']],fear:['イーダ','「副団長が裏切り者だったなんて。あたしは何を見ていたんだ」']},
+ lucian:{w3:['ルシアン','「夜ごと声がする。あの女を除けと。あれは神の声だ。そうに決まっている」'],kill:[['ルシアン','「悪魔め」'],[N,'そう呼ばれるのは嫌いではない。']],fear:['ルシアン','「院長を裁くとは。司祭長にも、ようやく鞭の味が分かったか」']},
+ marta:{w3:['マルタ','「祈っても、司祭長様のお顔が浮かんで、最後まで唱えられません」'],kill:[[N,'マルタは薬棚の前で倒れていた。事故に見える。患者たちは、明日も列を作るだろう。']],fear:['マルタ','「審問官様が。次は誰が、誰を告発するのですか」']}};
+for(const x in X){LINES[x].whisper.push(X[x].w3);LINES[x].kill=X[x].kill;LINES[x].fear=[X[x].fear]}
+/* 主人公の独白。手を打った直後と、旬の終わりに回して出す */
+const MONO={
+ scout:['金の流れ、恨みの向き、寝室の位置。知ってしまえば、組は地図と変わらない。','どの組にも、押せば倒れる一枚がある。それを探すだけだ。'],
+ scoutp:['人は弱みの形をしている。あとは、それに合う鍵を作ればいい。','調べるほど哀れになる。だが哀れみは、手を止める理由にならない。'],
+ flag:['印を一つ置くだけでいい。怒りは、向ける先を自分で探す。','焼けた荷の前で、連中は俺の望んだ名前を叫んでいた。'],
+ letter:['紙一枚。十年の信頼より、一枚の紙のほうが重い。面白いものだ。','筆跡を真似るのは簡単だった。疑う心のほうは、最初から本人が持っていた。'],
+ whisper:['嘘は言っていない。俺がそうなるように仕向けているだけだ。','怯えた人間は、自分で自分の墓穴を掘る。俺は鍬を渡しただけだ。'],
+ grip:['忠実な人間ほど、守りたいものが一つしかない。だから握りやすい。','泣いていた。構わない。泣きながらでも、手駒は動く。'],
+ testify:['正直者の嘘は、嘘つきの真実より高く売れる。','あの女は一生、今日の一言を夢に見るだろう。俺は見ない。'],
+ rise:['行け。お前の意志ではないことは、俺だけが知っていればいい。'],
+ back:['剣を抜くのは久しぶりだ。顔を隠すのが惜しいくらいには、連中は弱い。'],
+ kill:['音は立てなかった。明日の朝、誰かが別の誰かを疑い始める。','人ひとり消えた穴は、残った者の猜疑が勝手に埋める。'],
+ send:['俺の犬になった組が、昨日までの同業に牙を剥く。眺めがいい。'],
+ hide:['裏町の屋根の上で、何もしない一日。街が勝手に傷を広げていくのを見ている。'],
+ purge:['俺が置いた紙一枚で、頭は自分の腕を切り落とした。礼を言ってほしいくらいだ。','あれが濡れ衣だと知っているのは、この街で俺だけだ。'],
+ win:['椅子取り遊びの勝者は、椅子ごと俺の掌の上にいる。'],
+ lose:['負けるのは分かっていた。要ったのは勝敗ではなく、流れる血のほうだ。'],
+ raid:['高い所から見ると、松明の列は綺麗だ。どちらの列も、俺のために走っている。','殺し合う理由を、連中は本気で自分のものだと信じている。','今夜も俺は、指一本動かしていない。','悲鳴は屋根の上までは届かない。届くのは火の色だけだ。'],
+ destroy:['一つ、消えた。看板が落ちる音は、思ったより軽い。','積み上げるのに何十年。崩すのに数旬。割に合わない商売をしていたものだ。']
+};
+const mono=(S,k)=>{const L=MONO[k];if(!L)return[];const i=S.mono[k]||0;S.mono[k]=i+1;return[[N,L[i%L.length]]]};
+const TOLD={
+ mire:[['ミレーユ','「全部？　最初から、全部」'],[N,'彼女は笑おうとして、失敗した。'],['ミレーユ','「最低ね。最低で、完璧。そんな相手に、私は値段をつけようとしていたの」'],[N,'その顔が見たくて話した。値段のつけられない顔だった。']],
+ velka:[[N,'彼女は殴りかかってきた。受け止めた拳は、震えていた。'],['ヴェルカ','「殺してやりたい。なのに、あんたの下でなら勝てると、体のほうが先に分かってる。最悪だ」'],[N,'拳を握ったまま、彼女は動けずにいる。放してやる気は、まだ無い。']],
+ sera:[[N,'彼女は最後まで、目を逸らさずに聞いた。'],['セラフィナ','「それでも、赦します。赦さなければ、私はあなたを憎むことしかできなくなる。それは、あなたの思う壺でしょうから」'],[N,'賢い女だ。声は震えているのに、言葉だけは崩れない。だから壊さずに取っておく。']]
+};
+const KEPT=[[N,'俺は何も言わなかった。彼女は恩人の隣にいるつもりでいる。知らないままの横顔も、悪くない眺めだ。']];
+function scene(S,id){
+ let L=SCENES[id].slice();const m=id.match(/^(mire|velka|sera)_(s\d|shelter|submit)$/);
+ if(!m)return{lines:L};
+ const h=m[1],o=PERSON[h].org,O=S.org[o];
+ if(m[2][0]==='s'&&m[2].length===2){
+  if(O.purged)L.push([N,PERSON[O.purged].name+'を切ったのは彼女自身だ。理由を作ったのは俺だが、手を下したのは彼女だ。その違いを、彼女は毎晩数えている。']);
+  const pp=O.off.find(x=>S.p[x].puppet);if(pp)L.push([N,'彼女がいま一番頼りにしているのは'+PERSON[pp].name+'だ。俺の手駒だ。']);
+  return{lines:L};
+ }
+ if(S.p[h].stage>=2)L.push([N,'闇に向かって話しかけていた女が、いま目の前にいる。探していた相手が俺だと、まだ確信は持てずにいる。']);
+ return{lines:L,choice:['何も明かさずに迎える','俺が何をしたか、全て明かす']};
+}
+function choose(S,id,i){
+ if(S.pending[0]!==id)return{lines:[]};S.pending.shift();
+ const h=id.split('_')[0],o=PERSON[h].org;
+ if(i!==1)return{lines:KEPT};
+ S.p[h].told=true;log(S,PERSON[h].name+'に、自分が何をしたかを全て明かした');
+ const d=S.deeds[o],L=[[N,'俺は順に話した。']];
+ if(d.length){for(const t of d.slice(0,5))L.push([N,t+'。']);if(d.length>5)L.push([N,'ほかに'+(d.length-5)+'つ。全部、俺だ。'])}
+ else L.push([N,'お前の組には、ほとんど触れていない。隣を燃やした火の粉で、勝手に崩れた。そう教えてやった。']);
+ return{lines:L.concat(TOLD[h])};
+}
+const fill=(L,x,b)=>(L||[]).map(l=>[l[0],l[1].replace('{x}',x?PERSON[x].name:'').replace('{B}',b?ORG[b].name:'')]);
+const headLine=(S,o,k,x,b)=>{const h=S.org[o].head;return PERSON[h].hero&&S.p[h].state==='head'&&!S.org[o].owned?fill(HEADL[h][k],x,b):[]};
+const clamp=v=>Math.max(0,Math.min(100,v));
+const others=o=>OIDS.filter(x=>x!==o);
+function log(S,text){S.log.push({t:S.turn,text})}
+function newGame(){
+ const S={turn:1,maxTurn:16,actions:2,shadow:0,maxShadow:0,org:{},p:{},sus:{},base:{},forced:{},flagN:{},pending:['intro'],log:[],over:null,used:0,peek:[],said:{},mono:{},deeds:{kin:[],okami:[],shoku:[]}};
+ for(const o of OIDS){const O=ORG[o];S.org[o]={str:O.str,str0:O.str,alive:true,owned:false,head:O.head,off:O.off.slice(),known:false}}
+ for(const x in PERSON){const P=PERSON[x];S.p[x]=P.hero?{state:'head',stage:0}:{alive:true,whispered:0,loyal:P.loyal,doubt:P.doubt,known:false,puppet:false,ordered:false,backed:false,testified:0}}
+ const b={'kin>okami':30,'okami>kin':30,'okami>shoku':30,'shoku>okami':30,'kin>shoku':10,'shoku>kin':10};
+ for(const k in b){S.sus[k]=b[k];S.base[k]=b[k]}
+ return S;
+}
+const weak=(S,o)=>S.org[o].str<=S.org[o].str0*0.5;
+/* 挙兵の勝ち目。もう一人の幹部が手駒か、忠誠40以下なら挙兵した側に付く。組が半壊していると頭の側が弱る */
+function coup(S,o,x){
+ const O=S.org[o],P=S.p[x],y=O.off.find(z=>z!==x),Y=y?S.p[y]:null,join=!!(Y&&(Y.puppet||Y.loyal<=40));
+ const xs=(PERSON[x].share+(join?PERSON[y].share:0))*1.5;
+ const hs=(1-PERSON[x].share-(join?PERSON[y].share:0))*(weak(S,o)?0.8:1);
+ return{xs,hs,join:join?y:null,win:P.backed||xs>hs+1e-9};
+}
+function triggers(S){
+ const T=[];
+ for(const o of OIDS){
+  const O=S.org[o];if(!O.alive||O.owned)continue;let ev=null;
+  for(const x of O.off)if(S.p[x].ordered){ev={type:'civil',org:o,x,why:'あなたの指図'};break}
+  if(!ev)for(const x of O.off){
+   const P=S.p[x];if(P.puppet)continue;
+   if(P.doubt>=60){ev=P.loyal<=40?{type:'civil',org:o,x,why:'粛清を察した'}:{type:'purge',org:o,x,why:'頭の疑いが60に届いた'};break}
+   if(P.loyal<=25&&(P.doubt>=40||weak(S,o))){ev={type:'civil',org:o,x,why:weak(S,o)?'傾いた組を見限った':'追い詰められた'};break}
+  }
+  if(ev){if(ev.type==='civil')ev.win=coup(S,o,ev.x).win;T.push(ev)}
+ }
+ for(const o of OIDS){
+  const O=S.org[o];if(!O.alive)continue;let t=null;
+  if(O.owned){t=S.forced[o]||null;if(t&&!S.org[t].alive)t=null}
+  else{
+   if(T.some(e=>e.org===o&&e.type==='civil'))continue;
+   let best=79;for(const b of others(o))if(S.org[b].alive&&S.sus[o+'>'+b]>best){best=S.sus[o+'>'+b];t=b}
+  }
+  if(t)T.push({type:'raid',org:o,target:t,why:O.owned?'あなたの指図':'敵意が80に届いた'});
+ }
+ return T;
+}
+function can(S,a){
+ if(S.over)return{ok:false,why:'決着がついた'};
+ if(S.pending.length)return{ok:false,why:'場面の途中'};
+ if(S.actions<=0)return{ok:false,why:'今旬の行動は使い切った'};
+ const no=why=>({ok:false,why});
+ const O=a.o?S.org[a.o]:null,P=a.x?S.p[a.x]:null,po=a.x?PERSON[a.x].org:null,PO=po?S.org[po]:null;
+ const offOk=()=>{if(!PO.alive)return'組がもう無い';if(!P.alive)return'もういない';if(PO.head===a.x)return'今は組の頭';if(!PO.known)return'まず組の内情を探る';return null};
+ switch(a.t){
+ case'scout':if(!O.alive)return no('組がもう無い');if(O.known)return no('内情は掴んでいる');return{ok:true};
+ case'scoutp':{const e=offOk();if(e)return no(e);if(P.known)return no('身辺は調べてある');return{ok:true}}
+ case'flag':if(!O.alive)return no('組がもう無い');if(O.owned)return no('あなたの組');if(!S.org[a.b].alive)return no('濡れ衣を着せる相手がいない');return{ok:true};
+ case'letter':{const e=offOk();if(e)return no(e);if(PO.owned)return no('あなたの組');if(P.puppet)return no('あなたの手駒');if(!S.org[a.b].alive)return no('内通先にする組がいない');return{ok:true}}
+ case'whisper':{const e=offOk();if(e)return no(e);if(PO.owned)return no('あなたの組');if(P.puppet)return no('あなたの手駒');if(P.loyal<=0)return no('もう頭を信じていない');return{ok:true}}
+ case'grip':{const e=offOk();if(e)return no(e);if(P.puppet)return no('すでに手駒');if(!PERSON[a.x].weak)return no('握れる弱みが無い');if(!P.known)return no('まず身辺を探る');return{ok:true}}
+ case'testify':{const e=offOk();if(e)return no(e);if(!P.puppet)return no('手駒ではない');if(PO.owned)return no('あなたの組');if(!S.org[a.b].alive)return no('相手の組がいない');return{ok:true}}
+ case'rise':{const e=offOk();if(e)return no(e);if(!P.puppet)return no('手駒ではない');if(PO.owned)return no('あなたの組');if(P.ordered)return no('すでに指図した');return{ok:true}}
+ case'back':{const e=offOk();if(e)return no(e);if(PO.owned)return no('あなたの組');if(P.backed)return no('今旬はもう決めた');return{ok:true}}
+ case'kill':{const e=offOk();if(e)return no(e);if(!P.known)return no('まず身辺を探る');if(a.b&&!S.org[a.b].alive)return no('濡れ衣を着せる相手がいない');return{ok:true}}
+ case'submit':if(!O.alive)return no('組がもう無い');if(O.owned)return no('すでにあなたのもの');if(!O.known)return no('まず組の内情を探る');if(!weak(S,a.o))return no('まだ屈しない（兵力が元の半分以下になれば）');return{ok:true};
+ case'shelter':case'abandon':if(S.p[a.x].state!=='fled')return no(S.p[a.x].state==='yours'?'すでにあなたのもの':S.p[a.x].state==='gone'?'もう街にいない':'まだ組の頭');return{ok:true};
+ case'send':if(!O.alive||!O.owned)return no('あなたの組ではない');if(!S.org[a.b].alive)return no('相手の組がいない');if(S.org[a.b].owned)return no('相手もあなたの組');if(S.forced[a.o])return no('今旬はもう指図した');return{ok:true};
+ case'hide':if(S.shadow<=0)return no('影は差していない');return{ok:true};
+ }
+ return no('?');
+}
+function shade(S,v){S.shadow=clamp(S.shadow+v);if(S.shadow>S.maxShadow)S.maxShadow=S.shadow}
+function act(S,a){
+ const c=can(S,a);if(!c.ok)return c;S.actions--;S.used++;S.peek=[];
+ const O=a.o?S.org[a.o]:null,P=a.x?S.p[a.x]:null,po=a.x?PERSON[a.x].org:null,nm=a.x?PERSON[a.x].name:'',bn=a.b?ORG[a.b].name:'',mark=a.b?S.org[a.b].known:false;
+ const add=(k,v)=>{S.sus[k]=clamp(S.sus[k]+v)};
+ const deed=(o,t)=>S.deeds[o].push(t);
+ switch(a.t){
+ case'scout':O.known=true;shade(S,2);log(S,ORG[a.o].name+'の内情を探った。幹部の様子と、この組の手口・印を掴んだ（影+2）');break;
+ case'scoutp':P.known=true;shade(S,3);log(S,nm+'の身辺を探った'+(PERSON[a.x].weak?'。弱み：'+PERSON[a.x].weak:'。握れる弱みは無い')+'（影+3）');break;
+ case'flag':{const k=a.o+'>'+a.b,n=S.flagN[k]||0,v=n?20:35,s=(mark?5:12)+(n?5:0);S.flagN[k]=n+1;add(k,v);O.str=Math.max(1,O.str-3);shade(S,s);
+  S.peek=headLine(S,a.o,'flag',null,a.b);deed(a.o,'荷を襲って、'+bn+'の印を置いた');deed(a.b,ORG[a.o].name+'の荷を襲って、お前の組の印を置いた');
+  log(S,ORG[a.o].name+'の荷を襲い、'+bn+'の仕業に見せた（敵意+'+v+'、兵力−3、影+'+s+(n?'。同じ手は二度目で効きが落ちた':'')+(mark?'':'。相手の印を知らないので雑な偽装になった')+'）');break}
+ case'letter':S.peek=headLine(S,po,'letter',a.x,a.b);deed(po,nm+'の部屋に、偽の密書を置いた');P.doubt=clamp(P.doubt+35);add(po+'>'+a.b,20);shade(S,6);log(S,nm+'の部屋に、'+bn+'と通じている偽の密書を置いた（頭からの疑い+35、'+bn+'への敵意+20、影+6）');break;
+ case'whisper':S.peek=[LINES[a.x].whisper[Math.min(P.whispered++,2)]];if(P.whispered===1)deed(po,nm+'に、お前は切られると囁いた');P.loyal=clamp(P.loyal-25);shade(S,5);log(S,nm+'に「頭はお前を切るつもりだ」と囁いた（忠誠−25、影+5）');break;
+ case'grip':S.peek=fill(LINES[a.x].grip);deed(po,nm+'の弱みを握って、手駒にした');P.puppet=true;shade(S,8);log(S,nm+'の弱みを握った。手駒になった（影+8）');break;
+ case'testify':{S.peek=fill(LINES[a.x].testify,null,a.b);deed(po,nm+'に、偽りの証言をさせた');const v=P.testified?15:40;P.testified++;add(po+'>'+a.b,v);shade(S,2);log(S,nm+'に「'+bn+'の仕業だ」と証言させた（敵意+'+v+'、影+2）');break}
+ case'rise':S.peek=fill(LINES[a.x].rise);deed(po,nm+'に、挙兵を命じた');P.ordered=true;shade(S,2);log(S,nm+'に挙兵を指図した。今旬の終わりに動く（影+2）');break;
+ case'back':deed(po,'覆面をして、'+nm+'の挙兵に加勢した');P.backed=true;shade(S,25);log(S,nm+'が今旬に挙兵したら、顔を隠して加勢する（影+25）');break;
+ case'kill':{S.peek=fill(LINES[a.x].kill);deed(po,nm+'を消した');const PO=S.org[po];P.alive=false;PO.off=PO.off.filter(z=>z!==a.x);PO.str*=1-PERSON[a.x].share*0.5;
+  if(a.b){const s=mark?7:14;add(po+'>'+a.b,45);shade(S,s);log(S,nm+'を消し、'+bn+'の仕業に見せた（敵意+45、手勢が散って兵力減、影+'+s+'）')}
+  else{shade(S,10);log(S,nm+'を事故に見せて消した（手勢が散って兵力減、影+10）')}break}
+ case'submit':{O.owned=true;shade(S,6);const h=O.head;log(S,ORG[a.o].name+'の頭を屈服させた。組はあなたのものになった（影+6）');if(PERSON[h].hero){S.p[h].state='yours';S.pending.push(h+'_submit')}break}
+ case'shelter':P.state='yours';S.pending.push(a.x+'_shelter');log(S,nm+'を匿った');break;
+ case'abandon':P.state='gone';S.pending.push(a.x+'_abandon');log(S,nm+'に背を向けた。彼女は街を去った');break;
+ case'send':deed(a.b,ORG[a.o].name+'を、お前の組へ差し向けた');S.forced[a.o]=a.b;shade(S,3);log(S,ORG[a.o].name+'を'+bn+'へ差し向けた。今旬の終わりに襲う（影+3）');break;
+ case'hide':S.shadow=clamp(S.shadow-18);log(S,'身を潜めた（影−18）');break;
+ }
+ if(a.t!=='shelter'&&a.t!=='abandon'&&a.t!=='submit')S.peek=S.peek.concat(mono(S,a.t));
+ progress(S);return{ok:true};
+}
+function destroy(S,o,say,pre){
+ const O=S.org[o];if(!O.alive)return;O.alive=false;O.owned=false;O.str=0;
+ for(const x of ORG[o].off)S.p[x].alive=false;
+ const h=ORG[o].head;let t=ORG[o].name+'は'+(pre||'')+'壊滅した';
+ if(S.p[h].state==='head'){S.p[h].state='fled';t+='。'+PERSON[h].name+'は落ち延びた'}
+ say(t,'you',mono(S,'destroy'));
+}
+function endTurn(S){
+ if(S.over||S.pending.length)return[];
+ const R=[],say=(text,kind,q)=>{R.push({text,kind,q:q||[]});log(S,text)},T=triggers(S);S.peek=[];
+ for(const e of T){
+  const o=e.org,O=S.org[o];if(!O.alive)continue;
+  if(e.type==='purge'){
+   const x=e.x,P=S.p[x],q=fill(LINES[x].purge).concat(headLine(S,o,'purge',x));P.alive=false;O.purged=x;O.off=O.off.filter(z=>z!==x);O.str*=1-PERSON[x].share*0.5;
+   for(const y of O.off)if(!S.p[y].puppet)q.push(...LINES[y].fear);q.push(...mono(S,'purge'));
+   for(const y of O.off){S.p[y].loyal=clamp(S.p[y].loyal-20);S.p[y].doubt=clamp(S.p[y].doubt+10)}
+   say('【粛清】'+ORG[o].name+'で'+PERSON[x].name+'が粛清された。手勢が散り、残った幹部は震えている（忠誠−20）','bad',q);
+  }else if(e.type==='civil'){
+   const x=e.x,P=S.p[x],c=coup(S,o,x),hd=O.head,jn=c.join?'（'+PERSON[c.join].name+'が付いた）':'';
+   P.ordered=false;
+   if(c.win){
+    O.head=x;O.off=O.off.filter(z=>z!==x);O.str*=0.6;
+    for(const y of O.off)if(!S.p[y].puppet){S.p[y].loyal=50;S.p[y].doubt=10}
+    let t='【内紛】'+ORG[o].name+'で'+PERSON[x].name+'が挙兵し'+jn+'、頭の座を奪った'+(P.backed?'。覆面の剣士が一人、加勢していたという':'');
+    if(PERSON[hd].hero){S.p[hd].state='fled';t+='。'+PERSON[hd].name+'は落ち延びた'}
+    if(P.puppet){O.owned=true;t+='。新しい頭はあなたの手駒。組はあなたのものになった'}else for(const b of others(o))S.sus[o+'>'+b]=clamp(S.sus[o+'>'+b]+10);
+    say(t,'you',fill(LINES[x].win).concat(mono(S,'win')));
+   }else{
+    P.alive=false;O.off=O.off.filter(z=>z!==x);O.str*=0.7;
+    for(const y of O.off)S.p[y].loyal=clamp(S.p[y].loyal-10);
+    say('【内紛】'+ORG[o].name+'で'+PERSON[x].name+'が挙兵したが'+jn+'、頭の側が鎮めた。組は血を流した','bad',fill(LINES[x].lose).concat(mono(S,'lose')));
+   }
+  }else{
+   const t=e.target,B=S.org[t];if(!B.alive)continue;
+   const dmg=O.str*0.25,loss=B.str*0.1,q=[];if(!S.said[o+'o']){const l=headLine(S,o,'out');if(l.length){S.said[o+'o']=1;q.push(...l)}}if(!S.said[t+'i']){const l=headLine(S,t,'in');if(l.length){S.said[t+'i']=1;q.push(...l)}}
+   q.push(...mono(S,'raid'));B.str-=dmg;O.str-=loss;
+   if(!O.owned)S.sus[o+'>'+t]=clamp(S.sus[o+'>'+t]-25);
+   S.sus[t+'>'+o]=clamp(S.sus[t+'>'+o]+35);
+   for(const c of others(o))if(c!==t)S.sus[c+'>'+o]=clamp(S.sus[c+'>'+o]+5);
+   say('【襲撃】'+ORG[o].name+'が'+ORG[t].name+'を襲った（'+e.why+'）。'+ORG[t].name+'の兵力−'+Math.round(dmg)+'、攻めた側も−'+Math.round(loss)+'。報復の声が上がる（敵意+35）','bad',q);
+   if(B.str<10)destroy(S,t,say);if(O.str<10)destroy(S,o,say,'返り討ちで力尽き、');
+  }
+ }
+ for(const o of OIDS){const O=S.org[o];if(O.alive&&!O.owned&&weak(S,o)){let any=false;for(const x of O.off)if(!S.p[x].puppet){S.p[x].loyal=clamp(S.p[x].loyal-8);any=true}if(any)say(ORG[o].name+'は傾いている。幹部の忠誠が下がった（−8）')}}
+ if(S.shadow>=60){for(const k in S.sus)S.sus[k]=clamp(S.sus[k]-8);say('「誰かが糸を引いている」という噂が流れ、組同士の敵意が冷めた（−8）','bad')}
+ for(const k in S.sus)if(S.sus[k]>S.base[k])S.sus[k]=Math.max(S.base[k],S.sus[k]-2);
+ for(const x in S.p){const P=S.p[x];if(P.alive){if(P.doubt>PERSON[x].doubt)P.doubt=Math.max(PERSON[x].doubt,P.doubt-2);if(P.backed){P.backed=false}}}
+ S.forced={};S.shadow=clamp(S.shadow-4);
+ if(!R.length)say('街は静かだった');
+ S.turn++;S.actions=2;
+ if(S.turn>S.maxTurn&&!S.over)S.over='time';
+ progress(S);return R;
+}
+function progress(S){
+ if(S.over==='win')return;
+ for(const o of OIDS){const O=S.org[o],h=ORG[o].head,H=S.p[h];if(!O.alive||O.owned||O.head!==h||H.state!=='head')continue;const r=O.str/O.str0,st=r<=0.3?3:r<=0.5?2:r<=0.75?1:0;if(st>H.stage){H.stage=st;S.pending.push(h+'_s'+st)}}
+ const done=OIDS.every(o=>!S.org[o].alive||S.org[o].owned),fled=Object.keys(PERSON).some(x=>S.p[x].state==='fled');
+ if(done&&(!fled||S.over==='time')){S.over='win';return}
+ if(S.over)return;
+ if(S.shadow>=100)S.over='exposed';
+}
+function dismiss(S){S.pending.shift()}
+return{DIST,ORG,OIDS,PERSON,SCENES,scene,choose,newGame,can,act,endTurn,triggers,coup,weak,dismiss,others};
+})();
+if(typeof module!=='undefined')module.exports=RULES;
+</script>
+<script>
+/* 画面 */
+(()=>{
+const R=RULES,$=s=>document.querySelector(s),COL={kin:'var(--kin)',okami:'var(--okami)',shoku:'var(--shoku)'};
+const WHO={'ミレーユ':'var(--kin)','ヴェルカ':'var(--okami)','セラフィナ':'var(--shoku)','ドナート':'var(--kin)','ペトラ':'var(--kin)','ガロ':'var(--okami)','イーダ':'var(--okami)','ルシアン':'var(--shoku)','マルタ':'var(--shoku)'};
+let S,tab='kin',busy=false;
+const quote=q=>q&&q.length?'<div class="q">'+q.map(l=>`<p>${l[0]?`<b style="color:${WHO[l[0]]||'var(--dim)'}">${l[0]}</b>`:''}${esc(l[1])}</p>`).join('')+'</div>':'';
+const cen=d=>{const p=R.DIST[d].pts;return[p.reduce((a,q)=>a+q[0],0)/p.length,p.reduce((a,q)=>a+q[1],0)/p.length]};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pn=x=>R.PERSON[x].name,on=o=>R.ORG[o].name;
+const ocol=o=>{const O=S.org[o];return!O.alive?'var(--dead)':O.owned?'var(--you)':COL[o]};
+function gauge(label,v,marks,col,note){return`<div class="gr"><span class="gl">${label}</span><span class="g"><u style="width:${Math.max(0,Math.min(100,v))}%;background:${col}"></u>${marks.map(m=>`<i style="left:${m}%"></i>`).join('')}</span><b>${Math.round(v)}</b>${note?`<small>${note}</small>`:''}</div>`}
+function evText(e){
+ if(e.type==='purge')return`${on(e.org)}：${pn(S.org[e.org].head)}が${pn(e.x)}を粛清する（${e.why}）`;
+ if(e.type==='civil')return`${on(e.org)}：${pn(e.x)}が挙兵する（${e.why}）。${e.win?'頭の座を奪う（兵力は6割に）':'頭の側に鎮められる（兵力は7割に）'}`;
+ return`${on(e.org)}が${on(e.target)}を襲う（${e.why}）`;
+}
+function drawMap(T){
+ let h='<defs>';
+ for(const o of R.OIDS)h+=`<marker id="ah-${o}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="${ocol(o)}"/></marker>`;
+ h+='</defs><path d="M600 250C590 400 500 500 200 505" fill="none" stroke="#2b4a63" stroke-width="30" stroke-linecap="round" opacity=".55"/>';
+ const owner={};for(const o of R.OIDS)for(const d of R.ORG[o].dist)owner[d]=o;
+ for(const d in R.DIST){const o=owner[d],live=o&&S.org[o].alive,c=live?ocol(o):'var(--dead)';
+  h+=`<polygon class="d${o&&tab===o?' sel':''}" ${o?`data-o="${o}" tabindex="0" role="button" aria-label="${R.DIST[d].name}（${on(o)}）"`:''} points="${R.DIST[d].pts.map(p=>p.join(',')).join(' ')}" fill="${c}" stroke="${c}"/>`}
+ for(const d in R.DIST){
+  const o=owner[d],[x0,y]=cen(d),x=x0+(d==='shin'?14:0),tags=[];
+  if(!o)tags.push(['あなたの隠れ家','var(--you)']);
+  else if(!S.org[o].alive)tags.push(['無主','var(--dim)']);
+  else if(R.ORG[o].dist[0]===d){
+   const O=S.org[o];tags.push([R.ORG[o].short+'　兵力 '+Math.round(O.str),ocol(o)]);
+   tags.push([O.owned?'あなたのもの':'頭 '+pn(O.head),ocol(o)]);
+   const e=T.find(t=>t.org===o&&t.type!=='raid');if(e)tags.push([e.type==='purge'?'⚑ 粛清の気配':'⚑ 内紛の気配','var(--warn)']);
+  }
+  const top=y-4-tags.length*11;
+  h+=`<text class="dn" x="${x}" y="${top}" text-anchor="middle">${R.DIST[d].name}</text>`;
+  tags.forEach((t,i)=>h+=`<text class="dt" x="${x}" y="${top+25+i*23}" text-anchor="middle" fill="${t[1]}">${t[0]}</text>`);
+ }
+ for(const e of T)if(e.type==='raid'){const[a,b]=cen(R.ORG[e.org].dist[0]),[x,y]=cen(R.ORG[e.target].dist[0]),dx=x-a,dy=y-b,L=Math.hypot(dx,dy),u=dx/L,v=dy/L,k=e.org<e.target?10:-10;
+  h+=`<path class="arrow" d="M${a+u*60-v*k} ${b+v*60+u*k}L${x-u*70-v*k} ${y-v*70+u*k}" stroke="${ocol(e.org)}" marker-end="url(#ah-${e.org})"/>`}
+ $('#map').innerHTML=h;
+}
+function cmd(label,sub,a){const c=R.can(S,a);return`<div><button type="button" class="cmd" data-a='${JSON.stringify(a)}' ${c.ok?'':'disabled'}><b>${label}</b><span>${sub}</span></button>${c.ok?'':`<p class="why">${c.why}</p>`}</div>`}
+function tabOrg(o){
+ const O=S.org[o],G=R.ORG[o],c=ocol(o),hd=G.head,hs=S.p[hd].state,oth=R.others(o);
+ let h=`<section><h2 style="color:${c}">${G.name}<small>${!O.alive?'壊滅':O.owned?'あなたのもの':'健在'}</small></h2>`;
+ if(hs==='fled')h+=`<div class="card" style="--c:${COL[o]}"><h3>${pn(hd)}<small>落ち延びている</small></h3><div class="cmds">${cmd('匿う','落ち延びた彼女を迎える。あなたのものになる',{t:'shelter',x:hd})}${cmd('背を向ける','何も与えずに去る。彼女は街を出る',{t:'abandon',x:hd})}</div></div>`;
+ if(hs==='gone')h+=`<p class="kv"><b>${pn(hd)}</b>は街を去った。</p>`;
+ if(hs==='yours')h+=`<p class="kv"><b>${pn(hd)}</b>はあなたのもとにいる。</p>`;
+ if(!O.alive)return h+'<p class="kv">組は散った。区画は無主になっている。</p></section>';
+ h+=gauge('兵力',O.str/O.str0*100,[50],c,`${Math.round(O.str)} / ${O.str0}　半分以下で屈服させられる`).replace(/<b>[^<]*<\/b>/,'');
+ if(!O.owned)for(const b of oth)if(S.org[b].alive)h+=gauge(R.ORG[b].short+'への敵意',S.sus[o+'>'+b],[80],COL[o],`80で襲う　相手から ${Math.round(S.sus[b+'>'+o])}`);
+ h+='<div class="cmds" style="margin-top:8px">';
+ if(O.owned){for(const b of oth)if(S.org[b].alive&&!S.org[b].owned)h+=cmd(R.ORG[b].short+'へ差し向ける','今旬の終わりに襲わせる　影+3',{t:'send',o,b})}
+ else{
+  if(!O.known)h+=cmd('内情を探る','幹部の数字が見える。この組の印も掴む　影+2',{t:'scout',o});
+  for(const b of oth)if(S.org[b].alive){const n=S.flagN[o+'>'+b]||0,mk=S.org[b].known;h+=cmd(`荷を襲い、${R.ORG[b].short}の仕業に見せる`,`${R.ORG[b].short}への敵意+${n?20:35}　兵力−3　影+${(mk?5:12)+(n?5:0)}${mk?'':'（相手の印を知らない）'}`,{t:'flag',o,b})}
+  h+=cmd('頭を屈服させる','兵力が半分以下のとき。組があなたのものになる　影+6',{t:'submit',o});
+ }
+ h+='</div></section>';
+ if(O.owned)return h+`<p class="kv">頭の<b>${pn(O.head)}</b>はあなたに従っている。</p>`;
+ h+=`<section><h2>幹部<small>頭は ${pn(O.head)}</small></h2>`;
+ if(!O.known)return h+'<p class="kv">内情を探るまで、幹部の様子は分からない。</p></section>';
+ if(!O.off.length)h+='<p class="kv">幹部はもう残っていない。</p>';
+ for(const x of O.off){
+  const P=S.p[x],D=R.PERSON[x],cp=R.coup(S,o,x);
+  h+=`<div class="card" style="--c:${P.puppet?'var(--you)':c}"><h3>${D.name}<small>${D.role}・手勢 ${Math.round(D.share*100)}%${P.puppet?'・あなたの手駒':''}</small></h3><p>${D.note}${P.known?(D.weak?'　<b style="color:var(--warn)">弱み：'+D.weak+'</b>':'　握れる弱みは無い'):''}</p>`;
+  if(!P.puppet){h+=gauge('忠誠',P.loyal,[25,40],'var(--good)','');h+=gauge('頭からの疑い',P.doubt,[40,60],'var(--warn)','')}
+  h+=`<p class="kv" style="margin:4px 0 8px">今挙兵すると：<b>${cp.win?'頭の座を奪える':'鎮められる'}</b>${cp.join?'（'+pn(cp.join)+'が付く）':''}</p><div class="cmds">`;
+  if(!P.known)h+=cmd('身辺を探る','弱みを調べる。消す下調べにもなる　影+3',{t:'scoutp',x});
+  if(P.puppet){
+   for(const b of oth)if(S.org[b].alive)h+=cmd(`証言させる（${R.ORG[b].short}の仕業）`,`${R.ORG[b].short}への敵意+${P.testified?15:40}　影+2`,{t:'testify',x,b});
+   h+=cmd('挙兵させる','今旬の終わりに頭へ刃を向ける　影+2',{t:'rise',x});
+  }else{
+   for(const b of oth)if(S.org[b].alive)h+=cmd(`偽の密書（${R.ORG[b].short}と内通）`,`頭からの疑い+35、${R.ORG[b].short}への敵意+20　影+6`,{t:'letter',x,b});
+   h+=cmd('囁く','「頭はお前を切る」　忠誠−25　影+5',{t:'whisper',x});
+   if(D.weak||!P.known)h+=cmd('弱みを握る','手駒にする　影+8',{t:'grip',x});
+  }
+  h+=cmd('挙兵に加勢する','今旬に挙兵すれば必ず勝たせる　影+25',{t:'back',x});
+  const kd=Math.round(O.str*D.share*0.5);h+=cmd('事故に見せて消す',`手勢が散る　兵力−${kd}　影+10`,{t:'kill',x});
+  for(const b of oth)if(S.org[b].alive)h+=cmd(`消して${R.ORG[b].short}の仕業に見せる`,`${R.ORG[b].short}への敵意+45　兵力−${kd}　影+${S.org[b].known?7:14}`,{t:'kill',x,b});
+  h+='</div></div>';
+ }
+ return h+'</section>';
+}
+function tabLog(){return'<ul id="logl">'+S.log.slice().reverse().map(l=>`<li><i>${l.t}旬</i>${esc(l.text)}</li>`).join('')+'</ul>'}
+function render(){
+ const T=R.triggers(S);
+ $('#s-turn').textContent=Math.min(S.turn,S.maxTurn);
+ $('#s-act').innerHTML=[0,1].map(i=>`<span class="${i<S.actions?'on':''}"></span>`).join('');
+ $('#s-shadow').style.width=S.shadow+'%';$('#s-shadown').textContent=S.shadow;
+ $('#s-done').textContent=R.OIDS.filter(o=>!S.org[o].alive||S.org[o].owned).length;
+ drawMap(T);
+ document.querySelectorAll('#tabs button').forEach(b=>{b.setAttribute('aria-selected',b.dataset.tab===tab);if(R.ORG[b.dataset.tab])b.style.setProperty('--tc',ocol(b.dataset.tab))});
+ let fore='';if(T.length&&!S.pending.length&&!S.over){const C=JSON.parse(JSON.stringify(S));R.endTurn(C);const ch=R.OIDS.filter(o=>S.org[o].alive&&Math.round(S.org[o].str)!==Math.round(C.org[o].str)).map(o=>`<span style="color:${ocol(o)}">${R.ORG[o].short} ${Math.round(S.org[o].str)}→${C.org[o].alive?Math.round(C.org[o].str):'壊滅'}</span>`);if(ch.length)fore='<p class="kv" style="margin:6px 0 0">兵力の見込み：'+ch.join('　')+'</p>'}
+ $('#peek').innerHTML=S.peek.length?'<h2>盗み聞き</h2>'+quote(S.peek):'';
+ $('#omen').innerHTML='<h2>今旬の終わりに起きること</h2><ul class="omen">'+(T.length?T.map(e=>`<li style="--c:${ocol(e.org)}">${evText(e)}</li>`).join(''):R.OIDS.every(o=>!S.org[o].alive||S.org[o].owned)?'<li style="--c:var(--you)">三つの組は片づいた。落ち延びた者を匿えば終わる（匿わずに旬を重ねても、16旬で終わる）</li>':'<li>何も起きない。街は静かだ</li>')+'</ul>'+fore;
+ $('#tab').innerHTML=tab==='log'?tabLog():tabOrg(tab);
+ $('#end').textContent=T.length?'旬を終えて眺める':'旬を終える';
+ $('#end').disabled=!!S.over;
+ const hc=R.can(S,{t:'hide'});$('#hide').disabled=!hc.ok;
+}
+function adv(lines){return new Promise(res=>{
+ let i=0;const box=$('#advbox');$('#adv').hidden=false;
+ const show=()=>{const[w,t]=lines[i];box.style.setProperty('--c',WHO[w]||'var(--line)');$('#advwho').textContent=w;$('#advtext').textContent=t};
+ const next=e=>{if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();i++;if(i<lines.length)show();else{$('#adv').removeEventListener('click',next);document.removeEventListener('keydown',next);res()}};
+ show();$('#adv').addEventListener('click',next);document.addEventListener('keydown',next);
+})}
+function advChoice(opts){return new Promise(res=>{
+ $('#advnext').hidden=true;
+ $('#advchoices').innerHTML=opts.map((o,i)=>`<button type="button" class="cmd" data-i="${i}"><b>${esc(o)}</b></button>`).join('');
+ $('#advchoices').onclick=e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();$('#advchoices').onclick=null;$('#advchoices').innerHTML='';$('#advnext').hidden=false;res(+b.dataset.i)};
+})}
+async function playPending(){
+ busy=true;
+ while(S.pending.length){const id=S.pending[0],sc=R.scene(S,id);await adv(sc.lines);
+  if(sc.choice){const i=await advChoice(sc.choice);await adv(R.choose(S,id,i).lines)}else R.dismiss(S)}
+ $('#adv').hidden=true;busy=false;render();
+ if(S.over)ending();
+}
+function modal(html,btns){$('#mbox').innerHTML=html+'<div class="chips">'+btns.map((b,i)=>`<button type="button" class="${i?'chip':'mok'}" data-i="${i}">${b[0]}</button>`).join('')+'</div>';$('#modal').hidden=false;$('#mbox button').focus();
+ $('#mbox').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;$('#modal').hidden=true;$('#mbox').onclick=null;btns[+b.dataset.i][1]()}}
+function ending(){
+ const own=R.OIDS.filter(o=>S.org[o].owned).map(on),dead=R.OIDS.filter(o=>!S.org[o].alive).map(on),got=['mire','velka','sera'].filter(h=>S.p[h].state==='yours').map(pn),lost=['mire','velka','sera'].filter(h=>S.p[h].state==='gone').map(pn),told=['mire','velka','sera'].filter(h=>S.p[h].told).map(pn);
+ let t,p;
+ if(S.over==='win'){const m=S.maxShadow;t=m<35?'誰も知らない':m<60?'噂だけが残った':'影を見られた';
+  p='三つの組は、どれも自分の足で立っていない。街の者は、互いに潰し合ったのだと言う。'+(m<35?'あなたの名を知る者は、あなたが名乗った相手だけだ。':m<60?'ただ、酒場では「覆面の誰か」の話が出るようになった。':'そして何人かは、裏町の空き家の方角を見ている。')}
+ else if(S.over==='exposed'){t='正体が割れた';p='三つの組は争いをやめ、同じ名前を口にした。あなたは誰にも負けない。だが、街の全員を相手にして手に入るものは無い。'}
+ else{t='街は元のまま';p='十六旬が過ぎた。壁の内側では、まだ自分の足で立っている組がある。'}
+ modal(`<h2>${t}</h2><p class="big">${p}</p><dl><dt>決着</dt><dd>${Math.min(S.turn,S.maxTurn)}旬目</dd><dt>使った行動</dt><dd>${S.used} 回</dd><dt>影の最大</dt><dd>${S.maxShadow}</dd><dt>乗っ取った組</dt><dd>${own.length?own.join('、'):'なし'}</dd><dt>壊滅した組</dt><dd>${dead.length?dead.join('、'):'なし'}</dd><dt>手元の人物</dt><dd>${got.length?got.join('、'):'なし'}</dd><dt>全てを明かした相手</dt><dd>${told.length?told.join('、'):'なし'}</dd><dt>街を去った人物</dt><dd>${lost.length?lost.join('、'):'なし'}</dd></dl>`,[['最初からもう一度',start]]);
+}
+function help(){modal(`<h2>遊び方</h2>
+<p>あなたはどの組にも属さない。<b>打った手は必ず成功する</b>。悩むのは、誰の仕業に見せるかと、影（あなたへの疑い）をどこまで使うか。1旬に2回動ける。</p>
+<p><b>勝ち</b>：三つの組すべてを、壊滅させるか乗っ取る。16旬で時間切れ。影が100で正体が割れる。</p>
+<ul>
+<li><b>襲撃</b>：ある組への敵意が80に届くと、旬の終わりに襲う。襲われた側は敵意+35。襲われる側の敵意が先に50ほどあれば、やり返しが続いてどちらかが潰れる。</li>
+<li><b>粛清</b>：頭からの疑いが60に届いた幹部は粛清される。その幹部の忠誠が40以下なら、察して挙兵する。</li>
+<li><b>謀反</b>：忠誠25以下の幹部は、疑い40以上か、組の兵力が半分以下のときに挙兵する。</li>
+<li><b>挙兵の勝ち目</b>：手勢の割合で決まる。もう一人の幹部が手駒か、忠誠40以下なら挙兵側に付く。組が半壊していると頭の側が弱る。手駒が頭になれば、組はあなたのもの。</li>
+<li><b>屈服</b>：兵力が元の半分以下の組は、頭を屈服させて乗っ取れる。</li>
+<li><b>兵力の減り方</b>：襲撃は、襲われた側が攻め手の兵力の25%、攻めた側が相手の兵力の10%を失う。粛清と暗殺は、その幹部の手勢の半分が散る。内紛は、挙兵側が勝てば6割、頭が鎮めれば7割に減る。偽装の襲撃は−3。兵力が10を切ると壊滅する。</li>
+<li>敵意と疑いは、毎旬2ずつ元へ戻る。影は毎旬4下がる。影が60を超えると、組同士の敵意が冷める。</li>
+</ul>
+<p>「今旬の終わりに起きること」に、このまま旬を終えたとき最初に起きる出来事が出る。兵力の見込みも、その旬のぶんだけ出る。その先の連鎖は、眺めて確かめる。乱数は使っていない。</p>`,[['閉じる',()=>{}]])}
+function doEnd(){
+ const was=S.turn,rep=R.endTurn(S);render();
+ const btns=[[S.over?'結末へ':'次の旬へ',playPending]];
+ if(!S.over&&!S.pending.length&&R.triggers(S).length)btns.push(['手を出さず、もう一旬眺める',doEnd]);
+ modal(`<h2>${was}旬目の終わり</h2><ul>${rep.map(r=>`<li class="${r.kind||''}">${esc(r.text)}${quote(r.q)}</li>`).join('')}</ul>`,btns);
+}
+function start(){S=R.newGame();tab='kin';window.__dbg={get S(){return S},R,render};render();playPending()}
+document.addEventListener('click',e=>{
+ if(busy||!$('#modal').hidden)return;
+ const p=e.target.closest('polygon[data-o]');if(p){tab=p.dataset.o;render();return}
+ const t=e.target.closest('#tabs button');if(t){tab=t.dataset.tab;render();return}
+ const b=e.target.closest('[data-a]');if(b&&!b.disabled){R.act(S,JSON.parse(b.dataset.a));render();playPending();return}
+});
+$('#map').addEventListener('keydown',e=>{const p=e.target.closest('polygon[data-o]');if(p&&(e.key==='Enter'||e.key===' ')&&!busy){e.preventDefault();tab=p.dataset.o;render()}});
+$('#end').addEventListener('click',()=>{if(!busy&&!S.over)doEnd()});
+$('#hide').addEventListener('click',()=>{if(busy)return;R.act(S,{t:'hide'});render()});
+$('#helpbtn').addEventListener('click',()=>{if(!busy)help()});
+start();
+})();
+</script>
+</body>
+</html>
